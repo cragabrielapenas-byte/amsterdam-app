@@ -179,9 +179,12 @@ function appsOf(u){
   if(u.apps&&typeof u.apps==='object')return u.apps;
   return {mantenimiento:true}; // usuarios viejos: solo mantenimiento
 }
+// Envasado y Sandwichería: true (viejo) = acceso completo; o {rec,sand,env,lectura}
+function pedPerm(v){if(!v)return null;if(v===true)return {rec:true,sand:true,env:true,lectura:false};return {rec:!!v.rec,sand:!!v.sand,env:!!v.env,lectura:!!v.lectura};}
 function hasApp(u,k){var a=appsOf(u);return !!a[k];}
 function roleIn(u,k){
   if(k==='mantenimiento')return ROLE_M[u.role]||u.role;
+  if(k==='pedidos'){var p=pedPerm(appsOf(u).pedidos);if(!p)return '';var l=[p.rec&&'Recepción',p.sand&&'Sandwichería',p.env&&'Envasado'].filter(Boolean).join(', ');return l+(p.lectura&&(p.sand||p.env)?' (solo lectura)':'');}
   if(k==='pan_molde'){var a=APPS[1].roles.find(function(r){return r[0]===appsOf(u).pan_molde;});return a?a[1].replace(/ \(.*\)/,''):'';}
   return '';
 }
@@ -287,7 +290,13 @@ function editUser(id){
     var on=!!a[ap.k];var sel='';
     if(ap.k==='mantenimiento')sel='<label class="f" style="margin-top:0">Rol en Mantenimiento</label><select class="fs" id="r-mantenimiento"'+(self?' disabled':'')+'>'+ap.roles.map(function(r){return '<option value="'+r[0]+'"'+(u.role===r[0]?' selected':'')+'>'+r[1]+'</option>';}).join('')+'</select><label class="chk" id="w-assign"><input type="checkbox" id="e-assign"'+(u.can_assign?' checked':'')+'> Puede asignar responsables</label>';
     else if(ap.roles)sel='<label class="f" style="margin-top:0">Rol en '+ap.n+'</label><select class="fs" id="r-'+ap.k+'">'+ap.roles.map(function(r){return '<option value="'+r[0]+'"'+(a[ap.k]===r[0]?' selected':'')+'>'+r[1]+'</option>';}).join('')+'</select>';
-    else sel='<div class="help" style="margin-top:0">Entra a la pantalla de Recepción. Las tablets de Sandwichería y Envasado siguen fijas en su pantalla.</div>';
+    else{var pv=pedPerm(a.pedidos)||{rec:true,sand:false,env:false,lectura:false};
+      sel='<div class="help" style="margin-top:0">Qué puede ver en la app:</div>'
+        +'<label class="chk"><input type="checkbox" id="p-rec"'+(pv.rec?' checked':'')+'> 📋 Recepción (carga pedidos y planilla)</label>'
+        +'<label class="chk"><input type="checkbox" id="p-sand"'+(pv.sand?' checked':'')+'> 🥪 Sandwichería</label>'
+        +'<label class="chk"><input type="checkbox" id="p-env"'+(pv.env?' checked':'')+'> 📦 Envasado</label>'
+        +'<label class="chk" style="margin-top:10px"><input type="checkbox" id="p-lec"'+(pv.lectura?' checked':'')+'> 👁 Solo lectura en Sandwichería y Envasado <span style="opacity:.7">(ve el tablero, no puede marcar nada)</span></label>'
+        +'<div class="help">Las tablets de planta siguen funcionando igual, sin usuario.</div>';}
     h+='<div class="acc'+(on?'':' off')+'" style="--c:'+ap.c+'" id="acc-'+ap.k+'"><div class="acc-h"><span>'+ap.ic+'</span><b>'+ap.n+'</b><label class="sw"><input type="checkbox" id="s-'+ap.k+'"'+(on?' checked':'')+(self&&ap.k==='mantenimiento'?' disabled':'')+'><span></span></label></div><div class="acc-b">'+sel+'</div></div>';
   });
   h+='</div><div class="mfoot"><button class="btn sec" id="e-x">Cancelar</button><button class="btn" id="e-save">Guardar</button></div>'+(id&&!self?'<button class="del" id="e-del">🗑 Eliminar usuario</button>':'')+'</div></div>';
@@ -305,7 +314,10 @@ async function saveUser(u,id){
   if(!id&&!pass)return toast('Poné una contraseña',1);
   if(users.some(function(x){return x.id!==id&&norm(x.email)===norm(email);}))return toast('Ese usuario ya existe',1);
   var apps={};
-  APPS.forEach(function(ap){if(!$('s-'+ap.k).checked)return;apps[ap.k]=ap.roles&&ap.k!=='mantenimiento'?$('r-'+ap.k).value:true;});
+  if($('s-pedidos').checked&&!$('p-rec').checked&&!$('p-sand').checked&&!$('p-env').checked)return toast('Elegí al menos una vista de Envasado y Sandwichería',1);
+  APPS.forEach(function(ap){if(!$('s-'+ap.k).checked)return;
+    if(ap.k==='pedidos'){apps.pedidos={rec:$('p-rec').checked,sand:$('p-sand').checked,env:$('p-env').checked,lectura:$('p-lec').checked};return;}
+    apps[ap.k]=ap.roles&&ap.k!=='mantenimiento'?$('r-'+ap.k).value:true;});
   if(id===me.id)apps.mantenimiento=appsOf(u).mantenimiento||true;
   var role=$('r-mantenimiento').value;
   var row={name:name,email:email,role:role,can_assign:role==='encargado'&&$('e-assign').checked,apps:apps};
