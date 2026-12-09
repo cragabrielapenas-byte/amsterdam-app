@@ -295,13 +295,14 @@ function editUser(id){
         +'<label class="chk"><input type="checkbox" id="p-rec"'+(pv.rec?' checked':'')+'> 📋 Recepción (carga pedidos y planilla)</label>'
         +'<label class="chk"><input type="checkbox" id="p-sand"'+(pv.sand?' checked':'')+'> 🥪 Sandwichería</label>'
         +'<label class="chk"><input type="checkbox" id="p-env"'+(pv.env?' checked':'')+'> 📦 Envasado</label>'
-        +'<label class="chk" style="margin-top:10px"><input type="checkbox" id="p-lec"'+(pv.lectura?' checked':'')+'> 👁 Solo lectura en Sandwichería y Envasado <span style="opacity:.7">(ve el tablero, no puede marcar nada)</span></label>'
-        +'<div class="help">Las tablets de planta siguen funcionando igual, sin usuario.</div>';}
+        +'<label class="chk" style="margin-top:10px"><input type="checkbox" id="p-lec"'+(pv.lectura?' checked':'')+'> 👁 Solo lectura <span style="opacity:.7">(ve lo que tenga marcado arriba, pero no puede cambiar nada)</span></label>'
+        +'<div class="help">Si marcás solo "Solo lectura", ve Sandwichería y Envasado. Las tablets de planta siguen funcionando igual, sin usuario.</div>';}
     h+='<div class="acc'+(on?'':' off')+'" style="--c:'+ap.c+'" id="acc-'+ap.k+'"><div class="acc-h"><span>'+ap.ic+'</span><b>'+ap.n+'</b><label class="sw"><input type="checkbox" id="s-'+ap.k+'"'+(on?' checked':'')+(self&&ap.k==='mantenimiento'?' disabled':'')+'><span></span></label></div><div class="acc-b">'+sel+'</div></div>';
   });
   h+='</div><div class="mfoot"><button class="btn sec" id="e-x">Cancelar</button><button class="btn" id="e-save">Guardar</button></div>'+(id&&!self?'<button class="del" id="e-del">🗑 Eliminar usuario</button>':'')+'</div></div>';
   $('modal').innerHTML=h;
   APPS.forEach(function(ap){var s=$('s-'+ap.k);s.onchange=function(){$('acc-'+ap.k).classList.toggle('off',!s.checked);};});
+  var pl=$('p-lec');if(pl)pl.onchange=function(){if(pl.checked&&!$('p-rec').checked&&!$('p-sand').checked&&!$('p-env').checked){$('p-sand').checked=true;$('p-env').checked=true;}};
   var rm=$('r-mantenimiento'),wa=$('w-assign');var sy=function(){wa.style.display=rm.value==='encargado'?'':'none';};sy();rm.onchange=sy;
   $('e-x').onclick=closeM;$('ov').onclick=function(e){if(e.target.id==='ov')closeM();};
   $('e-save').onclick=function(){saveUser(u,id);};
@@ -314,7 +315,10 @@ async function saveUser(u,id){
   if(!id&&!pass)return toast('Poné una contraseña',1);
   if(users.some(function(x){return x.id!==id&&norm(x.email)===norm(email);}))return toast('Ese usuario ya existe',1);
   var apps={};
-  if($('s-pedidos').checked&&!$('p-rec').checked&&!$('p-sand').checked&&!$('p-env').checked)return toast('Elegí al menos una vista de Envasado y Sandwichería',1);
+  if($('s-pedidos').checked&&!$('p-rec').checked&&!$('p-sand').checked&&!$('p-env').checked){
+    if(!$('p-lec').checked)return toast('Elegí al menos una vista de Envasado y Sandwichería',1);
+    $('p-sand').checked=true;$('p-env').checked=true; // "solo lectura" sola = ve Sandwichería y Envasado
+  }
   APPS.forEach(function(ap){if(!$('s-'+ap.k).checked)return;
     if(ap.k==='pedidos'){apps.pedidos={rec:$('p-rec').checked,sand:$('p-sand').checked,env:$('p-env').checked,lectura:$('p-lec').checked};return;}
     apps[ap.k]=ap.roles&&ap.k!=='mantenimiento'?$('r-'+ap.k).value:true;});
